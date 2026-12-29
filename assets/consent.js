@@ -62,6 +62,8 @@
   }
 
   window.leadxTrack = function (name, params, eventId, custom) {
+    // Mesure interne, sans cookie : indépendante de l'accord donné à Meta.
+    if (window.leadxMesure) window.leadxMesure(name, params);
     if (choice !== 'granted' || !window.fbq) return;
     if (eventId) window.fbq(custom ? 'trackCustom' : 'track', name, params || {}, { eventID: eventId });
     else window.fbq(custom ? 'trackCustom' : 'track', name, params || {});
