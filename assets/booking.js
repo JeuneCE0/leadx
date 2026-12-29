@@ -1,12 +1,16 @@
 /**
- * LEADX — calendrier de réservation maison, relié au calendrier GHL.
+ * LEADX — qualification puis réservation, reliées au calendrier GHL.
  *
- * Les créneaux viennent de /api/creneaux (relais des créneaux libres GHL),
- * la réservation part sur /api/reservation (contact + rendez-vous GHL +
- * Lead CAPI). Le Lead navigateur part ici, au succès, avec le même event_id.
+ * Ordre : 4 questions (une par écran) → coordonnées → créneau → confirmation.
+ *   - /api/lead (kind « prospect ») enregistre le contact dans GHL dès les
+ *     coordonnées, avant le créneau : on peut relancer ceux qui s'arrêtent là.
+ *     C'est l'événement Meta « Lead ».
+ *   - /api/reservation crée le rendez-vous : événement « Schedule ».
+ * Chaque événement part du navigateur et du serveur avec le même event_id, et
+ * seulement si le visiteur a accepté (assets/consent.js).
  *
- * Si l'API ne répond pas, le widget GHL d'origine prend la place : une
- * réservation ne doit jamais se perdre parce que notre couche a un souci.
+ * Si les créneaux ne répondent pas, le widget GHL d'origine prend la place :
+ * une réservation ne doit jamais se perdre parce que notre couche a un souci.
  */
 (function () {
   'use strict';
@@ -18,41 +22,43 @@
   var RANGE_DAYS = 56;
   var DURATION_MIN = 45;
 
-  // Libellés exacts du formulaire GHL : ce sont les valeurs enregistrées.
-  // Même filtrage que le formulaire GHL : ces activités ne réservent pas
-  // d'appel (l'API refuse aussi).
-  var NOT_ELIGIBLE = [
-    'Commerce / vente de produits / e-commerce',
-    "Je n'ai pas d'entreprise ou de projet d'entreprise",
-  ];
   var WHATSAPP = 'https://api.whatsapp.com/message/SUSLPZJFY2P7G1?autoload=1&app_absent=0';
 
+  // Mêmes libellés que api/_qualification.js, qui les revérifie : une réponse
+  // inconnue du serveur est refusée. « out » : hors cible, avec la raison
+  // envoyée à Meta.
   var QUESTIONS = [
-    { key: 'activity', title: 'Votre activité', multiple: false, options: [
-      'Entreprise de services (artisan, BTP, esthétique, coaching, habitat, conseil, nettoyage, sport…)',
-      'Commerce / vente de produits / e-commerce',
-      "Je n'ai pas d'entreprise ou de projet d'entreprise",
+    { key: 'activity', title: 'Quelle est votre activité ?', options: [
+      { value: 'Je vends un service' },
+      { value: 'Je vends des produits', out: 'produits' },
+      { value: "Je n'ai pas encore d'entreprise", out: 'sans_entreprise' },
     ] },
-    { key: 'revenue', title: "Chiffre d'affaires annuel actuel", multiple: false, compact: true, options: [
-      'Moins de 100k€', '100k à 500k€', '500k à 1M€', '+1M€',
+    { key: 'revenue', title: 'Combien encaissez-vous par mois ?', options: [
+      { value: 'Moins de 5 000 €', out: 'encaissement_moins_5000' },
+      { value: '5 000 à 10 000 €' },
+      { value: '10 000 à 25 000 €' },
+      { value: '25 000 € et plus' },
     ] },
-    { key: 'budget', title: 'Budget mensuel pour votre acquisition (publicité et accompagnement)', multiple: false, compact: true, options: [
-      '500€ à 1 000€ / mois', '1 000€ à 2000€ / mois', 'Plus de 2 000€ / mois',
+    { key: 'blocker', title: "Qu'est-ce qui vous bloque le plus ?", options: [
+      { value: "Je n'ai pas assez de demandes" },
+      { value: "J'ai des demandes, mais j'oublie de rappeler" },
+      { value: 'On me contacte, mais peu de gens signent' },
+      { value: 'Un peu tout ça' },
     ] },
-    { key: 'situation', title: "Où en êtes-vous aujourd'hui dans votre acquisition de clients ?", multiple: true, options: [
-      'Je dépends surtout du bouche-à-oreille',
-      'Je poste sur les réseaux mais ça ramène peu de clients',
-      "J'ai déjà essayé de la publicité Meta sans vrais résultats",
-      'Mon acquisition / publicité fonctionne, mais je veux l’améliorer',
-      "Je n’ai pas encore de système d'acquisition et je veux en mettre un en place",
-    ] },
-    { key: 'goal', title: 'Votre objectif principal pour les 3 prochains mois', multiple: true, options: [
-      'Générer un flux de prospects régulier chaque semaine',
-      'Stabiliser mes ventes et mes revenus',
-      'Augmenter mon chiffre d’affaires',
-      'Améliorer mon image et ma visibilité',
+    { key: 'budget', title: 'Combien pouvez-vous investir par mois ?', hint: 'Notre travail et la publicité compris.', options: [
+      { value: 'Moins de 1 000 €', out: 'budget_moins_1000' },
+      { value: '1 000 à 1 500 €' },
+      { value: '1 500 à 2 000 €' },
+      { value: '2 000 € et plus' },
     ] },
   ];
+  var STEPS = QUESTIONS.map(function (q) { return q.key; }).concat(['contact', 'slot']);
+  var REFUSALS = {
+    produits: "Nous travaillons seulement avec des entreprises de services. Pour vendre des produits, nous ne serions pas les bonnes personnes.",
+    sans_entreprise: "Nous aidons des entreprises qui ont déjà des clients. Revenez nous voir quand la vôtre sera lancée.",
+    encaissement_moins_5000: "Notre travail s'adresse aux entreprises qui encaissent au moins 5 000 € par mois. En dessous, la dépense serait trop lourde pour vous.",
+    budget_moins_1000: "En dessous de 1 000 € par mois, publicité comprise, nous ne pourrions pas faire du bon travail pour vous.",
+  };
 
   var ZONES = [
     { tz: 'Indian/Reunion', label: 'La Réunion' },
@@ -67,15 +73,61 @@
     month: null,
     day: null,
     slot: null,
-    step: 'slot',
-    loading: true,
+    step: null,
+    loading: false,
     error: null,
     submitting: false,
     formError: null,
-    missing: [],
     form: {},
+    refusal: null,
     booked: null,
+    // Enregistrement du contact : promesse en cours, et dernier envoi réussi.
+    saving: null,
+    saved: null,
   };
+
+  // Réponses gardées le temps de la visite, même après un rechargement. Les
+  // coordonnées, elles, ne sont jamais écrites dans le navigateur.
+  function restore() {
+    try {
+      var kept = JSON.parse(sessionStorage.getItem('leadx_reponses') || '{}');
+      QUESTIONS.forEach(function (q) {
+        q.options.forEach(function (o) { if (!o.out && kept[q.key] === o.value) state.form[q.key] = o.value; });
+      });
+    } catch (e) { /* stockage indisponible */ }
+    var open = QUESTIONS.filter(function (q) { return !state.form[q.key]; })[0];
+    state.step = open ? open.key : 'contact';
+  }
+  function keepAnswers() {
+    var kept = {};
+    QUESTIONS.forEach(function (q) { kept[q.key] = state.form[q.key]; });
+    try { sessionStorage.setItem('leadx_reponses', JSON.stringify(kept)); } catch (e) { /* idem */ }
+  }
+
+  // ── Suivi (assets/consent.js ; sans lui ou sans accord, rien ne part) ──
+  function track(name, params, eventId, custom) {
+    if (window.leadxTrack) window.leadxTrack(name, params, eventId, custom);
+  }
+  function granted() { return !!(window.leadxConsent && window.leadxConsent.granted()); }
+  function newId(prefix) {
+    return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : prefix + '-' + Date.now() + '-' + Math.round(Math.random() * 1e9);
+  }
+  var leadEventId = newId('lead');
+  function leadDone() { return !!window.leadxLeadDone; }
+  function markLead() {
+    if (leadDone()) return;
+    window.leadxLeadDone = true;
+    try { sessionStorage.setItem('leadx_lead', '1'); } catch (e) { /* idem */ }
+    track('Lead', { content_name: 'Coordonnées envoyées' }, leadEventId);
+  }
+  try { if (sessionStorage.getItem('leadx_lead')) window.leadxLeadDone = true; } catch (e) { /* idem */ }
+
+  var seen = {};
+  function trackStep(step) {
+    if (seen[step]) return;
+    seen[step] = true;
+    track('EtapeAtteinte', { etape: step }, null, true);
+  }
 
   // ── Dates (chaînes AAAA-MM-JJ, calculées en UTC pour éviter l'heure d'été) ──
   function detectZone() {
@@ -124,11 +176,16 @@
     });
   }
 
+  // Un prix ou un nombre ne se coupe pas en fin de ligne.
+  function label(value) {
+    return esc(value).replace(/(\d) (?=\d{3})/g, '$1&nbsp;').replace(/ (€|\?)/g, '&nbsp;$1');
+  }
+
   // ── Données ──
   function load() {
     state.loading = true;
     state.error = null;
-    render();
+    if (state.step === 'slot') render();
     var from = todayIn(state.tz);
     var to = addDays(from, RANGE_DAYS);
     fetch('/api/creneaux?from=' + from + '&to=' + to + '&tz=' + encodeURIComponent(state.tz))
@@ -141,132 +198,179 @@
         if (!state.day || !state.days[state.day]) state.day = first;
         if (state.slot && (!state.days[state.day] || state.days[state.day].indexOf(state.slot) === -1)) state.slot = null;
         state.month = monthOf(state.day || from);
-        render();
+        if (state.step === 'slot') render();
       })
       .catch(function () {
         state.loading = false;
         state.error = 'slots';
-        render();
+        if (state.step === 'slot') fallback();
       });
   }
 
-  function submit(form) {
-    var data = new FormData(form);
+  function contactPayload() {
     var payload = {
-      start: state.slot,
-      timezone: state.tz,
-      firstName: data.get('firstName'),
-      lastName: data.get('lastName'),
-      email: data.get('email'),
-      phone: data.get('phone'),
-      company: data.get('company'),
-      website: data.get('website'),
-      eventSourceUrl: location.href,
+      kind: 'prospect',
+      consent: granted(),
+      attribution: window.leadxAttribution || {},
+      eventSourceUrl: location.origin + location.pathname,
     };
-    QUESTIONS.forEach(function (q) {
-      payload[q.key] = q.multiple ? data.getAll(q.key) : data.get(q.key);
-    });
-    state.form = payload;
+    ['firstName', 'lastName', 'email', 'phone', 'company', 'website'].forEach(function (k) { payload[k] = state.form[k] || ''; });
+    QUESTIONS.forEach(function (q) { payload[q.key] = state.form[q.key]; });
+    return payload;
+  }
+  function fingerprint(payload) {
+    return JSON.stringify([payload.firstName, payload.lastName, payload.email, payload.phone, payload.company].concat(QUESTIONS.map(function (q) { return payload[q.key]; })));
+  }
+  function post(url, payload) {
+    return fetch(url, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (body) { return { status: r.status, body: body }; }); });
+  }
 
-    var missing = QUESTIONS.filter(function (q) {
-      var v = payload[q.key];
-      return q.multiple ? !v || v.length === 0 : !v;
-    });
-    state.missing = missing.map(function (q) { return q.key; });
-    if (missing.length) {
-      state.formError = missing.length === 1
-        ? 'Il reste une question sans réponse, signalée en rouge.'
-        : 'Il reste ' + missing.length + ' questions sans réponse, signalées en rouge.';
-      render();
-      var firstMissing = root.querySelector('.bk__question.is-missing');
-      if (firstMissing) firstMissing.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      return;
-    }
+  // Le contact part vers GHL pendant que les créneaux s'affichent : le visiteur
+  // n'attend pas. En cas d'échec, la réservation refait l'enregistrement.
+  function saveContact() {
+    var payload = contactPayload();
+    var print = fingerprint(payload);
+    if (state.saved === print) return;
+    // Un renvoi corrige la fiche sans recompter de « Lead ».
+    if (!leadDone()) payload.leadEventId = leadEventId;
+    state.saving = post('/api/lead', payload).then(function (res) {
+      if (res.status === 200 && res.body.ok) {
+        state.saved = print;
+        markLead();
+      }
+    }).catch(function () { /* repris à la réservation */ });
+  }
 
-    if (NOT_ELIGIBLE.indexOf(payload.activity) !== -1) {
-      refuse();
-      return;
-    }
+  function checkContact() {
+    var f = state.form;
+    if (!f.firstName || !f.lastName || !f.phone || !f.email || !f.company) return 'Merci de remplir les cinq champs.';
+    if (f.phone.replace(/\D/g, '').length < 6) return 'Ce numéro de téléphone ne semble pas valide.';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) return 'Cette adresse e-mail ne semble pas valide.';
+    return null;
+  }
 
-    payload.eventId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'rdv-' + Date.now() + '-' + Math.round(Math.random() * 1e9);
+  function reserve() {
+    if (state.submitting || !state.slot) return;
     state.submitting = true;
     state.formError = null;
+    state.notice = null;
     render();
-
-    fetch('/api/reservation', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    })
-      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (body) { return { status: r.status, body: body }; }); })
-      .then(function (res) {
+    Promise.resolve(state.saving).then(function () {
+      var payload = contactPayload();
+      payload.contactSaved = state.saved === fingerprint(payload);
+      payload.start = state.slot;
+      payload.eventId = state.scheduleId = state.scheduleId || newId('rdv');
+      if (!leadDone()) payload.leadEventId = leadEventId;
+      return post('/api/reservation', payload).then(function (res) {
         state.submitting = false;
-        if (res.status === 200 && res.body.ok) {
-          if (window.fbq) {
-            fbq('track', 'Lead', { content_name: 'Appel stratégique réservé' }, { eventID: payload.eventId });
-          }
-          state.booked = { start: state.slot, name: payload.firstName };
-          state.step = 'done';
-          render();
-          root.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          return;
+        if (res.body.contactSaved) {
+          state.saved = fingerprint(payload);
+          markLead();
         }
-        if (res.status === 403 && res.body.error === 'not_eligible') {
-          refuse();
+        if (res.status === 200 && res.body.ok) {
+          track('Schedule', { content_name: 'Appel réservé' }, payload.eventId);
+          state.booked = { start: state.slot, name: payload.firstName };
+          go('done');
           return;
         }
         if (res.status === 409) {
-          state.step = 'slot';
           state.slot = null;
-          state.notice = "Ce créneau vient d'être réservé par quelqu'un d'autre. Choisissez-en un autre, vos réponses sont gardées.";
+          state.notice = "Ce créneau vient d'être pris. Choisissez-en un autre, vos réponses sont gardées.";
           load();
           return;
         }
-        state.formError = res.body.error === 'invalid_email' ? 'Cette adresse e-mail ne semble pas valide.'
-          : res.body.error === 'invalid_phone' ? 'Ce numéro de téléphone ne semble pas valide.'
-          : 'La réservation n\'a pas abouti. Réessayez dans un instant, ou écrivez-nous à contact@lead-x.fr.';
-        render();
-      })
-      .catch(function () {
-        state.submitting = false;
-        state.formError = 'Connexion interrompue. Vérifiez votre réseau puis réessayez.';
+        if (res.body.error === 'invalid_email' || res.body.error === 'invalid_phone' || res.body.error === 'missing_identity') {
+          state.formError = res.body.error === 'invalid_email' ? 'Cette adresse e-mail ne semble pas valide.' : res.body.error === 'invalid_phone' ? 'Ce numéro de téléphone ne semble pas valide.' : 'Merci de remplir les cinq champs.';
+          go('contact');
+          return;
+        }
+        state.formError = "La réservation n'a pas abouti. Réessayez, ou passez par l'autre calendrier.";
         render();
       });
+    }).catch(function () {
+      state.submitting = false;
+      state.formError = 'Connexion interrompue. Vérifiez votre réseau, puis réessayez.';
+      render();
+    });
   }
 
-  function refuse() {
-    state.step = 'refused';
-    state.submitting = false;
+  function go(step) {
+    state.step = step;
     render();
-    root.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (step === 'slot' && state.error === 'slots') fallback();
+    trackStep(step === 'done' ? 'confirmation' : step === 'refused' ? 'hors_cible' : step);
+    // Le nouvel écran se lit depuis son début, et le lecteur d'écran l'annonce.
+    var title = root.querySelector('[data-focus]');
+    if (title) title.focus({ preventScroll: true });
+    var top = root.getBoundingClientRect().top;
+    if (top < 64 || top > window.innerHeight * 0.6) root.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  var answering = false;
+  function answer(key, value) {
+    if (answering) return;
+    var index = STEPS.indexOf(key);
+    var option = QUESTIONS[index].options.filter(function (o) { return o.value === value; })[0];
+    state.form[key] = value;
+    if (!seen.first) {
+      seen.first = true;
+      track('PremiereReponse', { question: key }, null, true);
+    }
+    // Le choix se voit en noir un instant avant de passer à la suite.
+    root.querySelectorAll('.bk__choice').forEach(function (b) {
+      var on = b.dataset.answer === value;
+      b.classList.toggle('is-selected', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+    answering = true;
+    setTimeout(function () {
+      answering = false;
+      if (option.out) {
+        state.refusal = { key: key, reason: option.out };
+        track('HorsCible', { raison: option.out }, null, true);
+        go('refused');
+        return;
+      }
+      keepAnswers();
+      go(STEPS[index + 1]);
+    }, 180);
   }
 
   // ── Rendu ──
   function header() {
     return '<div class="bk__head">' +
       '<img class="bk__avatar" src="assets/dayyaan.webp" alt="" width="40" height="40">' +
-      '<div><p class="bk__title">Appel stratégique avec Dayyaan</p>' +
+      '<div><p class="bk__title">Appel avec Dayyaan</p>' +
       '<p class="bk__meta">45 min · Visio Google Meet · Offert</p></div>' +
       '</div>';
   }
 
-  function stepper() {
-    var steps = [['slot', 'Créneau'], ['form', 'Vos informations']];
-    return '<ol class="bk__steps">' + steps.map(function (s, i) {
-      var cls = state.step === s[0] ? ' is-current' : (state.step === 'form' && i === 0 ? ' is-done' : '');
-      return '<li class="bk__step' + cls + '"><span>' + (i + 1) + '</span>' + s[1] + '</li>';
-    }).join('') + '</ol>';
+  function progress() {
+    var n = STEPS.indexOf(state.step) + 1;
+    return '<div class="bk__progress">' +
+      (n > 1 ? '<button type="button" class="bk__back" data-action="back"' + (state.submitting ? ' disabled' : '') + '><svg viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Retour</button>' : '') +
+      '<span class="bk__count">Étape ' + n + ' sur ' + STEPS.length + '</span>' +
+      '<div class="bk__bar" role="progressbar" aria-label="Progression" aria-valuemin="1" aria-valuemax="' + STEPS.length + '" aria-valuenow="' + n + '"><span style="width:' + (n / STEPS.length * 100) + '%"></span></div></div>';
+  }
+
+  function heading(title, hint) {
+    return '<h3 class="bk__heading" tabindex="-1" data-focus>' + label(title) + '</h3>' + (hint ? '<p class="bk__hint">' + label(hint) + '</p>' : '');
+  }
+
+  function renderQuestion(q) {
+    return heading(q.title, q.hint) + '<div class="bk__choices">' + q.options.map(function (o) {
+      var on = state.form[q.key] === o.value;
+      return '<button type="button" class="bk__choice' + (on ? ' is-selected' : '') + '" data-answer="' + esc(o.value) + '" aria-pressed="' + on + '">' + label(o.value) + '</button>';
+    }).join('') + '</div>';
   }
 
   function renderSlot() {
-    if (state.loading) return '<div class="bk__status">Chargement des créneaux disponibles…</div>';
-    if (state.error === 'slots') {
-      return '<div class="bk__status">Le calendrier ne répond pas pour le moment.' +
-        '<button type="button" class="bk__link" data-action="fallback">Ouvrir le calendrier de réservation</button></div>';
-    }
+    var title = heading('Choisissez votre créneau');
+    if (state.loading) return title + '<div class="bk__status">Chargement des créneaux…</div>';
     var available = Object.keys(state.days).sort();
     if (!available.length) {
-      return '<div class="bk__status">Aucun créneau n\'est ouvert pour le moment. Écrivez-nous à ' +
+      return title + '<div class="bk__status">Aucun créneau n\'est ouvert pour le moment. Écrivez-nous à ' +
         '<a href="mailto:contact@lead-x.fr">contact@lead-x.fr</a>, nous vous proposons un horaire.</div>';
     }
 
@@ -298,7 +402,7 @@
     var zones = ZONES.slice();
     if (!zones.some(function (z) { return z.tz === state.tz; })) zones.unshift({ tz: state.tz, label: zoneLabel(state.tz) });
 
-    return (state.notice ? '<p class="bk__notice">' + esc(state.notice) + '</p>' : '') +
+    return title + (state.notice ? '<p class="bk__notice" role="alert">' + esc(state.notice) + '</p>' : '') +
       '<div class="bk__picker">' +
         '<div class="bk__month">' +
           '<div class="bk__month-head">' +
@@ -320,82 +424,83 @@
             return '<option value="' + esc(z.tz) + '"' + (z.tz === state.tz ? ' selected' : '') + '>' + esc(z.label) + '</option>';
           }).join('') + '</select>' +
         '</label>' +
-        '<button type="button" class="bk__cta" data-action="continue"' + (state.slot ? '' : ' disabled') + '>Continuer</button>' +
-      '</div>';
+        '<button type="button" class="bk__cta" data-action="reserve"' + (state.slot && !state.submitting ? '' : ' disabled') + '>' + (state.submitting ? 'Réservation en cours…' : 'Confirmer mon appel') + '</button>' +
+      '</div>' +
+      (state.formError ? '<p class="bk__error" role="alert">' + esc(state.formError) + ' <button type="button" class="bk__link" data-action="fallback">Ouvrir l\'autre calendrier</button></p>' : '');
   }
 
-  function field(name, label, type, autocomplete, half) {
+  function field(name, text, type, autocomplete) {
     var value = state.form[name] || '';
-    return '<label class="bk__field' + (half ? ' bk__field--half' : '') + '"><span>' + label + '</span>' +
+    return '<label class="bk__field"><span>' + text + '</span>' +
       '<input name="' + name + '" type="' + type + '" autocomplete="' + autocomplete + '" required value="' + esc(value) + '"></label>';
   }
 
-  function question(q) {
-    var saved = state.form[q.key];
-    var chosen = q.multiple ? (Array.isArray(saved) ? saved : []) : (saved ? [saved] : []);
-    var cls = 'bk__question' + (q.compact ? ' bk__question--compact' : '') + (state.missing.indexOf(q.key) !== -1 && !chosen.length ? ' is-missing' : '');
-    return '<fieldset class="' + cls + '"><legend>' + esc(q.title) +
-      (q.multiple ? ' <small>Plusieurs réponses possibles</small>' : '') + '</legend><div class="bk__options">' +
-      q.options.map(function (option) {
-        return '<label class="bk__option"><input type="' + (q.multiple ? 'checkbox' : 'radio') + '" name="' + q.key + '" value="' + esc(option) + '"' +
-          (chosen.indexOf(option) !== -1 ? ' checked' : '') + '><span>' + esc(option) + '</span></label>';
-      }).join('') + '</div></fieldset>';
-  }
-
-  function renderForm() {
-    var end = new Date(Date.parse(state.slot) + DURATION_MIN * 60000).toISOString();
-    var day = new Intl.DateTimeFormat('en-CA', { timeZone: state.tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(state.slot));
-    return '<div class="bk__recap"><div><strong>' + esc(dayLabel(day)) + '</strong>' +
-        '<span>' + timeLabel(state.slot, state.tz) + ' à ' + timeLabel(end, state.tz) + ', heure ' + (state.tz === 'Indian/Reunion' ? 'de La Réunion' : 'locale (' + esc(zoneLabel(state.tz)) + ')') + '</span></div>' +
-        '<button type="button" class="bk__link" data-action="back">Modifier</button></div>' +
+  function renderContact() {
+    return heading('Bonne nouvelle, nous pouvons en parler.', 'Où pouvons-nous vous joindre ? Vous choisirez votre créneau juste après.') +
       '<form class="bk__form" novalidate>' +
-        '<div class="bk__row">' + field('firstName', 'Prénom', 'text', 'given-name', true) + field('lastName', 'Nom', 'text', 'family-name', true) + '</div>' +
-        field('email', 'E-mail', 'email', 'email') +
+        '<div class="bk__row">' + field('firstName', 'Prénom', 'text', 'given-name') + field('lastName', 'Nom', 'text', 'family-name') + '</div>' +
         field('phone', 'Téléphone', 'tel', 'tel') +
+        field('email', 'E-mail', 'email', 'email') +
         field('company', 'Entreprise', 'text', 'organization') +
         '<input class="bk__trap" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">' +
-        QUESTIONS.map(question).join('') +
         (state.formError ? '<p class="bk__error" role="alert">' + esc(state.formError) + '</p>' : '') +
-        '<button type="submit" class="bk__cta bk__cta--full"' + (state.submitting ? ' disabled' : '') + '>' +
-          (state.submitting ? 'Réservation en cours…' : 'Confirmer mon appel') + '</button>' +
-        '<p class="bk__legal">Vos réponses servent uniquement à préparer l\'appel. <a href="politique-de-confidentialite.html">Confidentialité</a></p>' +
+        '<button type="submit" class="bk__cta bk__cta--full">Choisir mon créneau</button>' +
+        '<p class="bk__legal">Vos coordonnées sont enregistrées dès cette étape, pour vous rappeler et préparer l\'appel. <a href="politique-de-confidentialite.html">Confidentialité</a></p>' +
       '</form>';
+  }
+
+  function agendaLinks(start) {
+    var ms = Date.parse(start);
+    var stamp = function (t) { return new Date(t).toISOString().replace(/[-:]|\.\d{3}/g, ''); };
+    var google = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent('Appel avec Dayyaan (LEADX)') +
+      '&dates=' + stamp(ms) + '/' + stamp(ms + DURATION_MIN * 60000) + '&details=' + encodeURIComponent('Le lien de la visio Google Meet est dans votre e-mail de confirmation.');
+    return '<a href="' + esc(google) + '" target="_blank" rel="noopener">Google</a> ou <a href="/api/agenda?start=' + encodeURIComponent(new Date(ms).toISOString()) + '">iPhone et Outlook</a>';
   }
 
   function renderDone() {
     var day = new Intl.DateTimeFormat('en-CA', { timeZone: state.tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(state.booked.start));
     return '<div class="bk__done">' +
       '<span class="bk__check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>' +
-      '<p class="bk__done-title">C\'est réservé, ' + esc(state.booked.name) + '.</p>' +
-      '<p class="bk__done-text">' + esc(dayLabel(day)) + ' à ' + timeLabel(state.booked.start, state.tz) + ' (' + esc(zoneLabel(state.tz)) + ') avec Dayyaan. Le lien de la visio Google Meet vous est envoyé par e-mail.</p>' +
-      '<ul class="bk__tips">' +
-        '<li>Connectez-vous depuis un ordinateur.</li>' +
-        '<li>Installez-vous dans un endroit calme.</li>' +
-        '<li>Préparez vos questions et vos chiffres clés.</li>' +
-      '</ul></div>';
+      '<h3 class="bk__done-title" tabindex="-1" data-focus>C\'est réservé, ' + esc(state.booked.name) + '.</h3>' +
+      '<p class="bk__done-text"><strong>' + esc(dayLabel(day)) + ' à ' + timeLabel(state.booked.start, state.tz) + '</strong> (' + esc(zoneLabel(state.tz)) + '), avec Dayyaan. Le lien de la visio Google Meet vous est envoyé par e-mail.</p>' +
+      '<ol class="bk__tips">' +
+        '<li><strong>Ajoutez l\'appel à votre agenda.</strong> ' + agendaLinks(state.booked.start) + '</li>' +
+        '<li><strong>Notez vos chiffres.</strong> Ce que vous encaissez par mois et ce que vous gagnez sur un client.</li>' +
+        '<li><strong>Invitez la personne qui décide avec vous.</strong> Vous aurez les mêmes réponses au même moment.</li>' +
+      '</ol>' +
+      '<a class="bk__cta bk__cta--dark" href="' + WHATSAPP + '" target="_blank" rel="noopener">Une question ? WhatsApp</a>' +
+      '</div>';
   }
 
-  // Texte du message de refus du formulaire GHL.
   function renderRefused() {
     return '<div class="bk__done">' +
-      '<p class="bk__done-title">Merci pour vos réponses.</p>' +
-      '<p class="bk__done-text">D\'après vos réponses, notre accompagnement ne semble pas adapté à votre situation actuelle. ' +
-        'On préfère vous le dire franchement plutôt que de vous faire perdre du temps en appel.</p>' +
-      '<p class="bk__done-text">Si vous avez une question en particulier, écrivez-nous directement sur WhatsApp.</p>' +
+      '<h3 class="bk__done-title" tabindex="-1" data-focus>Merci pour votre franchise.</h3>' +
+      '<p class="bk__done-text">' + label(REFUSALS[state.refusal.reason]) + ' Nous préférons vous le dire maintenant plutôt que vous faire perdre 45 minutes.</p>' +
+      '<p class="bk__done-text">Vous avez une question ? Écrivez-nous, nous vous répondrons.</p>' +
       '<a class="bk__cta bk__cta--dark" href="' + WHATSAPP + '" target="_blank" rel="noopener">Écrire sur WhatsApp</a>' +
+      '<p class="bk__done-text"><button type="button" class="bk__link" data-action="back">Modifier ma réponse</button></p>' +
       '</div>';
   }
 
   function render() {
-    var finished = state.step === 'done' || state.step === 'refused';
-    var body = state.step === 'done' ? renderDone() : state.step === 'refused' ? renderRefused() : state.step === 'form' ? renderForm() : renderSlot();
-    root.innerHTML = header() + (finished ? '' : stepper()) + '<div class="bk__body" aria-live="polite">' + body + '</div>';
+    var index = STEPS.indexOf(state.step);
+    var body = state.step === 'done' ? renderDone() : state.step === 'refused' ? renderRefused()
+      : state.step === 'contact' ? renderContact() : state.step === 'slot' ? renderSlot() : renderQuestion(QUESTIONS[index]);
+    root.innerHTML = header() + (index === -1 ? '' : progress()) + '<div class="bk__body">' + body + '</div>';
   }
 
   // GHL d'origine, en secours.
   function fallback() {
+    // Coordonnées et provenance déjà connues : le visiteur ne les retape pas.
+    var query = new URLSearchParams();
+    [['first_name', 'firstName'], ['last_name', 'lastName'], ['email', 'email'], ['phone', 'phone']].forEach(function (f) {
+      if (state.form[f[1]]) query.set(f[0], state.form[f[1]]);
+    });
+    var attribution = window.leadxAttribution || {};
+    Object.keys(attribution).forEach(function (k) { query.set(k, attribution[k]); });
     root.innerHTML = header() +
-      '<iframe src="' + GHL_WIDGET + '" style="width:100%;border:none;overflow:hidden;min-height:680px;display:block" scrolling="no" id="hjefRqxorRuPkcPAZEx4_vsl" title="Réserver un appel avec LEADX"></iframe>';
+      '<p class="bk__swap">Choisissez votre créneau dans ce calendrier.</p>' +
+      '<iframe src="' + esc(GHL_WIDGET + '?' + query.toString()) + '" style="width:100%;border:none;overflow:hidden;min-height:680px;display:block" scrolling="no" id="hjefRqxorRuPkcPAZEx4_vsl" title="Réserver un appel avec LEADX"></iframe>';
     var s = document.createElement('script');
     s.src = 'https://link.msgsndr.com/js/form_embed.js';
     document.body.appendChild(s);
@@ -405,45 +510,42 @@
   root.addEventListener('click', function (event) {
     var target = event.target.closest('button');
     if (!target || target.disabled) return;
-    if (target.dataset.day) {
+    if (target.dataset.answer) {
+      answer(state.step, target.dataset.answer);
+    } else if (target.dataset.day) {
       state.day = target.dataset.day;
       state.slot = null;
       state.notice = null;
-      render();
+      refresh('[data-day="' + state.day + '"]');
     } else if (target.dataset.slot) {
       state.slot = target.dataset.slot;
-      render();
+      state.formError = null;
+      refresh('[data-slot="' + state.slot + '"]');
     } else if (target.dataset.month) {
       state.month = shiftMonth(state.month, Number(target.dataset.month));
       var inMonth = Object.keys(state.days).sort().filter(function (d) { return monthOf(d) === state.month; });
       if (inMonth.length) { state.day = inMonth[0]; state.slot = null; }
-      render();
-    } else if (target.dataset.action === 'continue' && state.slot) {
-      state.step = 'form';
-      render();
-      var firstInput = root.querySelector('input[name="firstName"]');
-      if (firstInput && !firstInput.value) firstInput.focus({ preventScroll: true });
+      refresh('[data-month="' + target.dataset.month + '"]');
+    } else if (target.dataset.action === 'reserve') {
+      reserve();
     } else if (target.dataset.action === 'back') {
-      saveForm();
-      state.step = 'slot';
-      render();
+      readContact();
+      state.formError = null;
+      if (state.step === 'refused') { delete state.form[state.refusal.key]; go(state.refusal.key); }
+      else go(STEPS[STEPS.indexOf(state.step) - 1]);
     } else if (target.dataset.action === 'fallback') {
       fallback();
     }
   });
 
+  // Le rendu remplace le HTML : on rend le focus clavier au bouton utilisé.
+  function refresh(selector) {
+    render();
+    var el = root.querySelector(selector);
+    if (el) el.focus({ preventScroll: true });
+  }
+
   root.addEventListener('change', function (event) {
-    // Une question répondue perd aussitôt son signalement.
-    var fieldset = event.target.closest('.bk__question.is-missing');
-    if (fieldset) {
-      fieldset.classList.remove('is-missing');
-      state.missing = state.missing.filter(function (key) { return key !== event.target.name; });
-      if (!root.querySelector('.bk__question.is-missing')) {
-        var error = root.querySelector('.bk__error');
-        if (error) error.remove();
-        state.formError = null;
-      }
-    }
     if (event.target.dataset && event.target.dataset.action === 'zone') {
       state.tz = event.target.value;
       state.day = null;
@@ -454,25 +556,28 @@
 
   root.addEventListener('submit', function (event) {
     event.preventDefault();
-    if (state.submitting) return;
-    var form = event.target;
-    if (!form.checkValidity()) {
-      saveForm();
-      state.formError = 'Merci de compléter vos coordonnées : prénom, nom, e-mail, téléphone et entreprise.';
-      render();
-      return;
-    }
-    submit(form);
+    readContact();
+    state.formError = checkContact();
+    if (state.formError) { render(); return; }
+    saveContact();
+    if (!Object.keys(state.days).length && !state.loading) load();
+    go('slot');
   });
 
-  // Garde les réponses quand on revient changer de créneau.
-  function saveForm() {
+  function readContact() {
     var form = root.querySelector('form');
     if (!form) return;
     var data = new FormData(form);
-    ['firstName', 'lastName', 'email', 'phone', 'company'].forEach(function (k) { state.form[k] = data.get(k) || ''; });
-    QUESTIONS.forEach(function (q) { state.form[q.key] = q.multiple ? data.getAll(q.key) : data.get(q.key); });
+    ['firstName', 'lastName', 'email', 'phone', 'company', 'website'].forEach(function (k) { state.form[k] = String(data.get(k) || '').trim(); });
   }
 
-  load();
+  // Les créneaux se chargent dès que le visiteur touche au formulaire : ils
+  // sont prêts quand il y arrive, sans peser sur l'affichage de la page.
+  root.addEventListener('pointerdown', function preload() {
+    root.removeEventListener('pointerdown', preload);
+    if (!state.loading && !Object.keys(state.days).length) load();
+  });
+
+  restore();
+  render();
 })();
