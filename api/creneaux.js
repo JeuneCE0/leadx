@@ -3,6 +3,7 @@
 // maison de la page VSL. GHL applique lui-même durée, intervalle, tampon,
 // délai de prévenance et nombre de rendez-vous par jour : on ne fait que
 // relayer, sans rien recalculer.
+import { INDEPENDENT, fetchSlots } from './_agenda.js';
 import { CALENDAR_ID, GHL_API, GHL_CALENDAR_VERSION, ghlHeaders } from './_lib.js';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -31,6 +32,18 @@ export default async function handler(req, res) {
   const start = Date.parse(`${from}T00:00:00Z`);
   const end = Date.parse(`${to}T23:59:59Z`);
   if ((end - start) / DAY > MAX_DAYS) return res.status(400).json({ error: 'range_too_long' });
+
+  if (INDEPENDENT()) {
+    try {
+      const { days } = await fetchSlots({ from, to, tz });
+      res.setHeader('Cache-Control', 's-maxage=20, stale-while-revalidate=20');
+      return res.status(200).json({ timezone: tz, days });
+    } catch (err) {
+      console.error('agenda LEADX', err);
+      // La page propose alors WhatsApp, pas le widget de GHL.
+      return res.status(502).json({ error: 'unavailable', independent: true });
+    }
+  }
 
   // GHL refuse les périodes de plus d'un mois environ : on découpe en
   // fenêtres de 28 jours, avec un jour de marge de chaque côté (GHL range

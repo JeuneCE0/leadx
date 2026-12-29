@@ -19,6 +19,7 @@
 
 import {
   EMAIL_REGEX,
+  SIMULATED,
   addGhlTags,
   createGhlOpportunity,
   removeGhlTags,
@@ -26,6 +27,7 @@ import {
   text,
   upsertGhlContact,
 } from './_lib.js';
+import { INDEPENDENT, crmPost } from './_agenda.js';
 import { crmContact, sendToCrm } from './_crm.js';
 import { TAG_NO_CALL, qualifyProspect, readAttribution, readProspect, recommendOffer, upsertProspect } from './_qualification.js';
 
@@ -37,6 +39,18 @@ async function handleProspect(req, res) {
   const { contact, answers, status, error } = readProspect(body);
   if (error) return res.status(status).json({ error });
   const attribution = readAttribution(body.attribution);
+
+  if (INDEPENDENT()) {
+    if (!SIMULATED) {
+      const saved = await crmPost('/api/crm/prospects', { type: 'prospect', contact: crmContact(contact), answers, offer: recommendOffer(answers), attribution }).catch((err) => {
+        console.error('CRM LEADX exception', err);
+        return { status: 502 };
+      });
+      if (saved.status !== 200) return res.status(502).json({ error: 'crm_unavailable' });
+    }
+    await sendCapiEvent('Lead', { ...contact, externalId: contact.email, consent: body.consent, fbclid: attribution.fbclid, eventId: text(body.leadEventId, 80), eventSourceUrl: text(body.eventSourceUrl, 500), req });
+    return res.status(200).json({ ok: true });
+  }
 
   let contactId = null;
   try {
@@ -123,7 +137,7 @@ export default async function handler(req, res) {
   const apiKey = process.env.GHL_API_KEY;
   const locationId = process.env.GHL_LOCATION_ID;
 
-  if ((!apiKey || !locationId) && req.body?.kind !== 'booking') {
+  if ((!apiKey || !locationId) && req.body?.kind !== 'booking' && !INDEPENDENT()) {
     return res.status(500).json({ error: 'Server not configured' });
   }
 

@@ -8,7 +8,8 @@
 //    Google Meet du calendrier ; GHL revérifie que le créneau est libre.
 // 3. Tag « prospect-sans-rdv » retiré, puis « Schedule » à Meta (CAPI), avec
 //    l'event_id du pixel : Meta ne le compte qu'une fois.
-import { CALENDAR_ID, GHL_CALENDAR_VERSION, ghlWrite, removeGhlTags, sendCapiEvent, text } from './_lib.js';
+import { INDEPENDENT, crmPost } from './_agenda.js';
+import { CALENDAR_ID, GHL_CALENDAR_VERSION, SIMULATED, ghlWrite, removeGhlTags, sendCapiEvent, text } from './_lib.js';
 import { crmContact, sendToCrm } from './_crm.js';
 import { TAG_NO_CALL, qualifyProspect, readAttribution, readProspect, recommendOffer, upsertProspect } from './_qualification.js';
 
@@ -27,7 +28,7 @@ function isSlotTaken(r) {
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'method_not_allowed' });
-  if (!process.env.GHL_API_KEY || !process.env.GHL_LOCATION_ID) {
+  if (!INDEPENDENT() && (!process.env.GHL_API_KEY || !process.env.GHL_LOCATION_ID)) {
     return res.status(500).json({ error: 'not_configured' });
   }
 
@@ -44,6 +45,27 @@ export default async function handler(req, res) {
   if (!Number.isFinite(startMs) || startMs < Date.now()) return res.status(400).json({ error: 'invalid_slot' });
 
   const attribution = readAttribution(body.attribution);
+
+  if (INDEPENDENT()) {
+    let booked;
+    try {
+      booked = SIMULATED
+        ? { status: 200, data: { id: 'apercu' } }
+        : await crmPost('/api/agenda/reservation', { contact: crmContact(contact), answers, offer: recommendOffer(answers), attribution, start });
+    } catch (err) {
+      console.error('agenda LEADX exception', err);
+      return res.status(502).json({ error: 'calendar_unavailable' });
+    }
+    const event = { ...contact, externalId: contact.email, consent: body.consent, fbclid: attribution.fbclid, eventSourceUrl: text(body.eventSourceUrl, 500), req };
+    // 200 ou créneau pris : dans les deux cas la fiche est enregistrée.
+    const saved = booked.status === 200 || booked.status === 409;
+    if (saved && body.contactSaved !== true) await sendCapiEvent('Lead', { ...event, eventId: text(body.leadEventId, 80) });
+    if (booked.status === 409) return res.status(409).json({ error: 'slot_taken', contactSaved: true });
+    if (booked.status !== 200) return res.status(502).json({ error: 'calendar_unavailable' });
+    await sendCapiEvent('Schedule', { ...event, eventId: text(body.eventId, 80) });
+    return res.status(200).json({ ok: true, contactSaved: true, appointmentId: booked.data.id || null, start: new Date(startMs).toISOString(), end: new Date(startMs + DURATION_MIN * 60_000).toISOString() });
+  }
+
   let contactId;
   try {
     contactId = await upsertProspect({ contact, answers });

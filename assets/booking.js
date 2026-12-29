@@ -189,7 +189,7 @@
     var from = todayIn(state.tz);
     var to = addDays(from, RANGE_DAYS);
     fetch('/api/creneaux?from=' + from + '&to=' + to + '&tz=' + encodeURIComponent(state.tz))
-      .then(function (r) { if (!r.ok) throw new Error('slots ' + r.status); return r.json(); })
+      .then(function (r) { if (r.ok) return r.json(); return r.json().catch(function () { return {}; }).then(function (body) { if (body.independent) state.independent = true; throw new Error('slots ' + r.status); }); })
       .then(function (data) {
         state.days = data.days || {};
         state.loading = false;
@@ -491,6 +491,11 @@
 
   // GHL d'origine, en secours.
   function fallback() {
+    // GHL débranché : pas de second calendrier, on passe par WhatsApp.
+    if (state.independent) {
+      root.innerHTML = header() + '<div class="bk__done"><h3 class="bk__done-title">Le calendrier ne répond pas.</h3><p class="bk__done-text">Vos réponses sont enregistrées. Écrivez-nous sur WhatsApp, nous trouvons un créneau avec vous.</p><a class="bk__cta bk__cta--dark" href="' + WHATSAPP + '" target="_blank" rel="noopener">Écrire sur WhatsApp</a></div>';
+      return;
+    }
     // Coordonnées et provenance déjà connues : le visiteur ne les retape pas.
     var query = new URLSearchParams();
     [['first_name', 'firstName'], ['last_name', 'lastName'], ['email', 'email'], ['phone', 'phone']].forEach(function (f) {

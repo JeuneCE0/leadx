@@ -128,3 +128,24 @@ test('CRM LEADX en panne : la réservation aboutit', async () => {
   reply = (c) => (c.host === 'data.lead-x.fr' ? [500, {}] : null);
   assert.equal((await run(reservation, { ...base, contactSaved: true, eventId: 'S1', start: slot() })).data.ok, true);
 });
+
+test('agenda LEADX : plus aucun appel à GHL, un Lead et un Schedule', async () => {
+  process.env.AGENDA_LEADX = '1';
+  try {
+    assert.equal((await run(lead, base)).data.ok, true);
+    assert.equal((await run(reservation, { ...base, contactSaved: true, eventId: 'S1', start: slot() })).data.ok, true);
+    assert.equal(calls.filter((c) => c.host.includes('leadconnector')).length, 0);
+    assert.deepEqual(calls.filter((c) => c.host === 'data.lead-x.fr').map((c) => c.path), ['/api/crm/prospects', '/api/agenda/reservation']);
+    assert.deepEqual(meta(), [['Lead', 'L1'], ['Schedule', 'S1']]);
+
+    calls = [];
+    reply = (c) => (c.path === '/api/agenda/reservation' ? [409, { error: 'slot_taken' }] : null);
+    const taken = await run(reservation, { ...base, contactSaved: true, eventId: 'S2', start: slot() });
+    assert.deepEqual([taken.statusCode, taken.data.contactSaved, meta().length], [409, true, 0]);
+
+    reply = (c) => (c.host === 'data.lead-x.fr' ? [500, {}] : null);
+    assert.equal((await run(lead, base)).statusCode, 502);
+  } finally {
+    delete process.env.AGENDA_LEADX;
+  }
+});
