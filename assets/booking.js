@@ -178,7 +178,7 @@
 
   // Un prix ou un nombre ne se coupe pas en fin de ligne.
   function label(value) {
-    return esc(value).replace(/(\d) (?=\d{3})/g, '$1&nbsp;').replace(/ (€|\?)/g, '&nbsp;$1');
+    return esc(value).replace(/(\d) (?=\d{3})/g, '$1&nbsp;').replace(/ (€|\?)/g, '&nbsp;$1').replace(/-vous/g, '&#8209;vous');
   }
 
   // ── Données ──
@@ -475,7 +475,7 @@
   function renderRefused() {
     return '<div class="bk__done">' +
       '<h3 class="bk__done-title" tabindex="-1" data-focus>Merci pour votre franchise.</h3>' +
-      '<p class="bk__done-text">' + label(REFUSALS[state.refusal.reason]) + ' Nous préférons vous le dire maintenant plutôt que vous faire perdre 45 minutes.</p>' +
+      '<p class="bk__done-text">' + label(REFUSALS[state.refusal.reason]) + ' Nous préférons vous le dire maintenant plutôt que de vous faire perdre 45 minutes.</p>' +
       '<p class="bk__done-text">Vous avez une question ? Écrivez-nous, nous vous répondrons.</p>' +
       '<a class="bk__cta bk__cta--dark" href="' + WHATSAPP + '" target="_blank" rel="noopener">Écrire sur WhatsApp</a>' +
       '<p class="bk__done-text"><button type="button" class="bk__link" data-action="back">Modifier ma réponse</button></p>' +
