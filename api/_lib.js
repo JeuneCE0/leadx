@@ -33,7 +33,7 @@ export function ghlHeaders(version = GHL_VERSION) {
 
 // Les clés GHL sont aussi actives sur les prévisualisations Vercel : sans ce
 // garde-fou, un essai y créerait un vrai contact et un vrai rendez-vous.
-const SIMULATED = process.env.VERCEL_ENV === 'preview' && process.env.GHL_PREVIEW_WRITES !== '1';
+export const SIMULATED = process.env.VERCEL_ENV === 'preview' && process.env.GHL_PREVIEW_WRITES !== '1';
 
 // Toute écriture GHL passe ici. Rend { ok, status, data }, ne lève que sur une
 // panne réseau.

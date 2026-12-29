@@ -26,7 +26,8 @@ import {
   text,
   upsertGhlContact,
 } from './_lib.js';
-import { TAG_NO_CALL, qualifyProspect, readAttribution, readProspect, upsertProspect } from './_qualification.js';
+import { crmContact, sendToCrm } from './_crm.js';
+import { TAG_NO_CALL, qualifyProspect, readAttribution, readProspect, recommendOffer, upsertProspect } from './_qualification.js';
 
 async function handleProspect(req, res) {
   const body = req.body;
@@ -43,9 +44,21 @@ async function handleProspect(req, res) {
   } catch (err) {
     console.error('prospect upsert exception', err);
   }
-  if (!contactId) return res.status(502).json({ error: 'crm_unavailable' });
+  const toCrm = sendToCrm({
+    type: 'prospect',
+    contact: crmContact(contact),
+    answers,
+    offer: recommendOffer(answers),
+    attribution,
+    ghlContactId: contactId,
+  });
+  if (!contactId) {
+    await toCrm;
+    return res.status(502).json({ error: 'crm_unavailable' });
+  }
 
   await Promise.all([
+    toCrm,
     qualifyProspect({ contactId, contact, answers, attribution }),
     sendCapiEvent('Lead', {
       ...contact,
@@ -92,6 +105,8 @@ async function handleBooking({ apiKey, locationId, firstName, lastName, email, p
 
   const event = { ...contact, externalId: contactId, consent, fbclid: readAttribution(attribution).fbclid, eventSourceUrl, req };
   await Promise.all([
+    // Le widget GHL ne donne pas l'heure : la recopie de GHL la complète.
+    contact.email || contactId ? sendToCrm({ type: 'booking', contact: crmContact(contact), attribution: readAttribution(attribution), ghlContactId: contactId }) : null,
     sendCapiEvent('Lead', { ...event, eventId: text(leadEventId, 80) }),
     sendCapiEvent('Schedule', { ...event, eventId: text(eventId, 80) }),
   ]);

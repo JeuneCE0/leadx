@@ -9,7 +9,8 @@
 // 3. Tag « prospect-sans-rdv » retiré, puis « Schedule » à Meta (CAPI), avec
 //    l'event_id du pixel : Meta ne le compte qu'une fois.
 import { CALENDAR_ID, GHL_CALENDAR_VERSION, ghlWrite, removeGhlTags, sendCapiEvent, text } from './_lib.js';
-import { TAG_NO_CALL, qualifyProspect, readAttribution, readProspect, upsertProspect } from './_qualification.js';
+import { crmContact, sendToCrm } from './_crm.js';
+import { TAG_NO_CALL, qualifyProspect, readAttribution, readProspect, recommendOffer, upsertProspect } from './_qualification.js';
 
 // Dayyaan, seul membre du calendrier (round robin à une personne).
 const ASSIGNED_USER_ID = process.env.GHL_CALENDAR_USER_ID || 'AOHBmll46CCgylNrdfTz';
@@ -109,7 +110,22 @@ export default async function handler(req, res) {
     return res.status(502).json({ error: 'calendar_unavailable', contactSaved: true });
   }
 
+  const address = String(appointment?.address || '');
   await Promise.all([
+    sendToCrm({
+      type: 'booking',
+      contact: crmContact(contact),
+      answers,
+      offer: recommendOffer(answers),
+      attribution,
+      ghlContactId: contactId,
+      appointment: {
+        id: appointment?.id || null,
+        start: new Date(startMs).toISOString(),
+        end: new Date(startMs + DURATION_MIN * 60_000).toISOString(),
+        meetUrl: address.startsWith('https://') ? address : null,
+      },
+    }),
     removeGhlTags(contactId, [TAG_NO_CALL]),
     sendCapiEvent('Schedule', { ...event, eventId: text(body.eventId, 80) }),
   ]);

@@ -5,6 +5,7 @@ import { beforeEach, test } from 'node:test';
 process.env.GHL_API_KEY = 'test';
 process.env.GHL_LOCATION_ID = 'loc';
 process.env.META_CAPI_TOKEN = 'test';
+process.env.CRM_INGEST_SECRET = 'x'.repeat(32);
 
 const { recommendOffer, QUESTIONS } = await import('../api/_qualification.js');
 const { default: lead } = await import('../api/lead.js');
@@ -104,4 +105,26 @@ test('GHL en panne : 502 et aucun Lead compté', async () => {
   reply = (c) => (c.host.includes('leadconnector') ? [500, {}] : null);
   assert.equal((await run(lead, base)).statusCode, 502);
   assert.deepEqual(meta(), []);
+});
+
+const crm = () => calls.filter((c) => c.host === 'data.lead-x.fr').map((c) => c.body);
+
+test('CRM LEADX : prospect puis rendez-vous, avec réponses, offre et heure', async () => {
+  await run(lead, base);
+  const start = slot();
+  await run(reservation, { ...base, contactSaved: true, eventId: 'S1', start });
+  const [prospect, booking] = crm();
+  assert.deepEqual([prospect.type, prospect.offer, prospect.answers.blocker, prospect.contact.email, prospect.ghlContactId], ['prospect', 697, LOW, 'test@exemple.fr', 'c1']);
+  assert.deepEqual([booking.type, booking.appointment.start], ['booking', new Date(start).toISOString()]);
+});
+
+test('GHL en panne : le prospect arrive quand même dans le CRM LEADX', async () => {
+  reply = (c) => (c.host.includes('leadconnector') ? [500, {}] : null);
+  await run(lead, base);
+  assert.deepEqual([crm().length, crm()[0].ghlContactId], [1, null]);
+});
+
+test('CRM LEADX en panne : la réservation aboutit', async () => {
+  reply = (c) => (c.host === 'data.lead-x.fr' ? [500, {}] : null);
+  assert.equal((await run(reservation, { ...base, contactSaved: true, eventId: 'S1', start: slot() })).data.ok, true);
 });
