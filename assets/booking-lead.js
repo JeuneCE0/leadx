@@ -1,20 +1,17 @@
 /**
- * LEADX — Lead Meta au moment où l'appel est réservé.
- *
- * Il n'y a plus d'optin : le contact ne laisse ses coordonnées que dans le
- * calendrier GHL, et c'est la réservation qui fait le lead. Le widget de
- * réservation (iframe api.leadconnectorhq.com) prévient la page par
+ * LEADX — suivi du widget de réservation GHL (booking.html, et secours de la
+ * page VSL). Le widget (iframe api.leadconnectorhq.com) prévient la page par
  * postMessage :
  *   1. ["set-sticky-contacts", clé, JSON du contact, locationId, contactId]
  *      quand le formulaire de réservation est envoyé ;
  *   2. ["msgsndr-booking-complete", { fingerprint, calendarId }]
  *      quand le rendez-vous est confirmé.
  *
- * Au second message : Lead côté navigateur (pixel) et côté serveur (CAPI,
- * via /api/lead), avec le même event_id pour que Meta ne le compte qu'une
- * fois. Le widget redirige aussitôt vers la page de préparation : l'envoi
- * serveur part en `keepalive`, il survit au changement de page même quand le
- * pixel n'a pas le temps de partir.
+ * Au second message : « Schedule », et « Lead » si la page ne l'a pas déjà
+ * envoyé avec les coordonnées. Chacun part du navigateur et du serveur
+ * (/api/lead) avec le même event_id, et seulement si le visiteur a accepté
+ * (assets/consent.js). L'envoi serveur part en `keepalive` : il survit à la
+ * redirection du widget même quand le pixel n'a pas le temps de partir.
  */
 (function () {
   'use strict';
@@ -59,13 +56,20 @@
     };
   }
 
-  function sendLead() {
-    var eventId = (window.crypto && crypto.randomUUID)
+  function newId() {
+    return (window.crypto && crypto.randomUUID)
       ? crypto.randomUUID()
       : 'rdv-' + Date.now() + '-' + Math.round(Math.random() * 1e9);
+  }
 
-    if (window.fbq) {
-      fbq('track', 'Lead', { content_name: 'Appel stratégique réservé' }, { eventID: eventId });
+  function sendBooking() {
+    var eventId = newId();
+    var leadEventId = window.leadxLeadDone ? undefined : newId();
+    window.leadxLeadDone = true;
+
+    if (window.leadxTrack) {
+      if (leadEventId) window.leadxTrack('Lead', { content_name: 'Coordonnées envoyées' }, leadEventId);
+      window.leadxTrack('Schedule', { content_name: 'Appel réservé' }, eventId);
     }
 
     try {
@@ -81,11 +85,14 @@
           phone: contact.phone,
           ghlContactId: ghlContactId,
           eventId: eventId,
-          eventSourceUrl: location.href,
+          leadEventId: leadEventId,
+          consent: !!(window.leadxConsent && window.leadxConsent.granted()),
+          attribution: window.leadxAttribution || {},
+          eventSourceUrl: location.origin + location.pathname,
         }),
       }).catch(function () {});
     } catch (e) {
-      // Le Lead navigateur est parti ; l'envoi serveur est un complément.
+      // L'envoi du navigateur est parti ; celui du serveur est un complément.
     }
   }
 
@@ -102,7 +109,7 @@
 
     if (data[0] === 'msgsndr-booking-complete' && !sent) {
       sent = true;
-      sendLead();
+      sendBooking();
     }
   });
 })();

@@ -2,23 +2,10 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<!-- Meta Pixel Code -->
-<script>
-!function(f,b,e,v,n,t,s)
-{if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-n.callMethod.apply(n,arguments):n.queue.push(arguments)};
-if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
-n.queue=[];t=b.createElement(e);t.async=!0;
-t.src=v;s=b.getElementsByTagName(e)[0];
-s.parentNode.insertBefore(t,s)}(window, document,'script',
-'https://connect.facebook.net/en_US/fbevents.js');
-fbq('init', '3530904023724600');
-fbq('track', 'PageView');
-</script>
-<noscript><img height="1" width="1" style="display:none"
-src="https://www.facebook.com/tr?id=3530904023724600&ev=PageView&noscript=1"
-/></noscript>
-<!-- End Meta Pixel Code -->
+<!-- Pixel Meta (3530904023724600), chargé après accord du visiteur. -->
+<script src="assets/consent.js" defer></script>
+<!-- Avant l'affichage : le premier écran laisse sa place au bandeau. -->
+<script>try{if(!localStorage.getItem('leadx_consentement'))document.documentElement.classList.add('consent-open')}catch(e){}</script>
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>LEADX · Publicité Facebook et Instagram pour les entreprises de services à La Réunion</title>
@@ -470,7 +457,9 @@ a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visibl
 .footer__logo img { height: 20px; width: auto; }
 .footer__links { display: flex; gap: 24px; flex-wrap: wrap; }
 .footer__links a { min-height: 44px; display: inline-flex; align-items: center; }
-.footer__links a:hover { color: #fff; }
+.footer__cookies { min-height: 44px; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+.footer__links a:hover, .footer__cookies:hover { color: #fff; }
+.footer__cookies:focus-visible { outline-color: #fff; }
 .footer__legal { margin-top: 20px; line-height: 1.6; max-width: 760px; }
 
 /* ── Bouton mobile ── */
@@ -493,6 +482,13 @@ a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visibl
 }
 .sticky.visible { transform: translateY(0); }
 .sticky .btn { width: 100%; min-height: 52px; }
+
+/* Bandeau de consentement ouvert : le bouton du héros reste visible au-dessus. */
+.consent-open .hero { min-height: calc(100svh - 76px); }
+@media (max-width: 640px) {
+  .consent-open .hero { min-height: calc(100svh - 128px); }
+  .consent-open .hero__stage { min-height: 130px; }
+}
 
 /* ── Responsive ── */
 @media (max-width: 960px) {
@@ -919,6 +915,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visibl
         <a href="mentions-legales.html">Mentions légales</a>
         <a href="politique-de-confidentialite.html">Confidentialité</a>
         <a href="cgv.html">CGV</a>
+        <button type="button" class="footer__cookies" data-consent-open>Gérer les cookies</button>
       </nav>
     </div>
     <p class="footer__legal">© 2026 LEADX PARTNERS LTD · Company Number 16372013 · contact@lead-x.fr</p>
