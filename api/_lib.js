@@ -31,6 +31,31 @@ export function ghlHeaders(version = GHL_VERSION) {
   };
 }
 
+// Les clés GHL sont aussi actives sur les prévisualisations Vercel : sans ce
+// garde-fou, un essai y créerait un vrai contact et un vrai rendez-vous.
+const SIMULATED = process.env.VERCEL_ENV === 'preview' && process.env.GHL_PREVIEW_WRITES !== '1';
+
+// Toute écriture GHL passe ici. Rend { ok, status, data }, ne lève que sur une
+// panne réseau.
+export async function ghlWrite(method, path, body, version = GHL_VERSION) {
+  if (SIMULATED) {
+    console.log('GHL simulé (prévisualisation)', method, path);
+    return { ok: true, status: 200, data: { id: 'apercu', contact: { id: 'apercu' }, address: 'https://meet.google.com/apercu' } };
+  }
+  const r = await fetch(`${GHL_API}${path}`, { method, headers: ghlHeaders(version), body: JSON.stringify(body) });
+  return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
+}
+
+// Écriture secondaire : un échec se note, il ne casse jamais l'appelant.
+async function ghlBestEffort(label, method, path, body) {
+  try {
+    const r = await ghlWrite(method, path, body);
+    if (!r.ok) console.error(`GHL ${label} error`, r.status, r.data);
+  } catch (err) {
+    console.error(`GHL ${label} exception`, err);
+  }
+}
+
 const sha256 = (v) => crypto.createHash('sha256').update(v).digest('hex');
 
 // Normalisation Meta : trim + lowercase, téléphone en chiffres seuls.
@@ -53,8 +78,12 @@ function parseCookies(header) {
   return out;
 }
 
+// « Lead » (coordonnées envoyées) ou « Schedule » (rendez-vous pris). Rien ne
+// part sans l'accord du visiteur, ni sans event_id : sans lui, Meta compterait
+// deux fois l'événement du pixel et celui du serveur.
 // Best-effort : un échec CAPI ne casse jamais l'appelant.
-export async function sendCapiLead({ firstName, lastName, email, phone, externalId, eventId, eventSourceUrl, req }) {
+export async function sendCapiEvent(eventName, { consent, fbclid, firstName, lastName, email, phone, externalId, eventId, eventSourceUrl, req }) {
+  if (consent !== true || !eventId) return;
   const token = process.env.META_CAPI_TOKEN;
   if (!token) return;
   const pixelId = process.env.META_PIXEL_ID || DEFAULT_PIXEL_ID;
@@ -71,15 +100,16 @@ export async function sendCapiLead({ firstName, lastName, email, phone, external
     client_ip_address: ip,
     client_user_agent: req.headers['user-agent'] || undefined,
     fbp: cookies._fbp || undefined,
-    fbc: cookies._fbc || undefined,
+    // Accord donné après l'arrivée : le pixel n'a pas toujours posé _fbc.
+    fbc: cookies._fbc || (fbclid ? `fb.1.${Date.now()}.${fbclid}` : undefined),
   };
 
   const payload = {
     data: [{
-      event_name: 'Lead',
+      event_name: eventName,
       event_time: Math.floor(Date.now() / 1000),
       action_source: 'website',
-      event_id: eventId || undefined,
+      event_id: eventId,
       event_source_url: eventSourceUrl || undefined,
       user_data: userData,
     }],
@@ -92,10 +122,10 @@ export async function sendCapiLead({ firstName, lastName, email, phone, external
     );
     if (!r.ok) {
       const detail = await r.json().catch(() => ({}));
-      console.error('CAPI Lead error', r.status, detail);
+      console.error(`CAPI ${eventName} error`, r.status, detail);
     }
   } catch (err) {
-    console.error('CAPI Lead exception', err);
+    console.error(`CAPI ${eventName} exception`, err);
   }
 }
 
@@ -105,23 +135,18 @@ export async function sendCapiLead({ firstName, lastName, email, phone, external
 export async function createGhlOpportunity({ locationId, contactId, name }) {
   if (!contactId) return;
   try {
-    const r = await fetch(`${GHL_API}/opportunities/`, {
-      method: 'POST',
-      headers: ghlHeaders(),
-      body: JSON.stringify({
-        pipelineId: GHL_PIPELINE_ID,
-        pipelineStageId: GHL_STAGE_ID,
-        locationId,
-        contactId,
-        name: name || 'Nouveau lead LEADX',
-        status: 'open',
-        monetaryValue: 0,
-      }),
+    const r = await ghlWrite('POST', '/opportunities/', {
+      pipelineId: GHL_PIPELINE_ID,
+      pipelineStageId: GHL_STAGE_ID,
+      locationId,
+      contactId,
+      name: name || 'Nouveau lead LEADX',
+      status: 'open',
+      monetaryValue: 0,
     });
     if (!r.ok) {
-      const detail = await r.json().catch(() => ({}));
-      if (r.status === 400 && detail?.meta?.existingId) return;
-      console.error('GHL opportunity error', r.status, detail);
+      if (r.status === 400 && r.data?.meta?.existingId) return;
+      console.error('GHL opportunity error', r.status, r.data);
     }
   } catch (err) {
     console.error('GHL opportunity exception', err);
@@ -130,16 +155,17 @@ export async function createGhlOpportunity({ locationId, contactId, name }) {
 
 // Upsert : un prospect qui revient existe déjà dans GHL ; l'upsert fusionne
 // au lieu d'échouer. Rend l'identifiant du contact, ou null.
+// Jamais de « tags » ici : l'upsert remplace tous ceux du contact. Ils passent
+// par addGhlTags, qui ajoute.
 export async function upsertGhlContact(fields) {
-  const r = await fetch(`${GHL_API}/contacts/upsert`, {
-    method: 'POST',
-    headers: ghlHeaders(),
-    body: JSON.stringify({ locationId: process.env.GHL_LOCATION_ID, ...fields }),
-  });
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok) {
-    console.error('GHL upsert error', r.status, data);
+  const { ok, status, data } = await ghlWrite('POST', '/contacts/upsert', { locationId: process.env.GHL_LOCATION_ID, ...fields });
+  if (!ok) {
+    console.error('GHL upsert error', status, data);
     return null;
   }
   return data?.contact?.id || data?.contactId || data?.id || null;
 }
+
+export const addGhlTags = (contactId, tags) => ghlBestEffort('add tags', 'POST', `/contacts/${encodeURIComponent(contactId)}/tags`, { tags });
+export const removeGhlTags = (contactId, tags) => ghlBestEffort('remove tags', 'DELETE', `/contacts/${encodeURIComponent(contactId)}/tags`, { tags });
+export const addGhlNote = (contactId, body) => ghlBestEffort('note', 'POST', `/contacts/${encodeURIComponent(contactId)}/notes`, { body });
