@@ -115,7 +115,7 @@ body {
 }
 img { display: block; max-width: 100%; }
 a { color: inherit; text-decoration: none; }
-::selection { background: var(--red); color: #fff; }
+::selection { background: var(--black); color: #fff; }
 
 .wrap { max-width: var(--max); margin: 0 auto; padding: 0 24px; }
 
@@ -135,7 +135,7 @@ a { color: inherit; text-decoration: none; }
   font-variation-settings: "opsz" 32; letter-spacing: 0;
 }
 .h2 { font-size: clamp(34px, 4.8vw, 54px); font-weight: 700; line-height: 0.88; color: var(--ink); text-wrap: balance; }
-.h2 em, .hero__title em { font-style: normal; color: var(--red); }
+.h2 em, .hero__title em { font-style: normal; color: var(--red-text); }
 .lead { font-size: clamp(16px, 1.6vw, 18px); color: var(--muted); line-height: 1.6; }
 
 /* Boutons */
@@ -145,7 +145,8 @@ a { color: inherit; text-decoration: none; }
   font-family: var(--font); font-size: 16px; font-weight: 600;
   transition: background-color 0.15s ease;
 }
-.btn--primary { background: var(--red); color: #fff; }
+/* Blanc sur #FF2600 : 3,8:1. La nuance foncée passe le minimum de 4,5:1. */
+.btn--primary { background: var(--red-text); color: #fff; }
 .btn--primary:hover { background: var(--red-deep); }
 .btn svg { width: 16px; height: 16px; }
 .note { font-size: 14px; color: var(--muted); }
@@ -175,7 +176,7 @@ a { color: inherit; text-decoration: none; }
    courte, toujours sur une seule ligne. */
 .hero__audience-short { display: none; }
 .hero__title { margin-top: 22px; font-size: clamp(30px, min(4.2vw, 6.2svh), 62px); font-weight: 700; line-height: 0.88; color: var(--ink); text-wrap: balance; }
-.hero__sub { margin: 16px auto 0; max-width: 860px; text-wrap: pretty; font-size: clamp(15px, 1.4vw, 18px); color: #4D4D4D; line-height: 1.55; }
+.hero__sub { margin: 16px auto 0; max-width: 860px; text-wrap: pretty; font-size: clamp(16px, 1.4vw, 18px); color: #4D4D4D; line-height: 1.55; }
 .hero__sub strong { color: var(--ink); font-weight: 700; }
 .hero__stage {
   flex: 1 1 0; min-height: 180px; max-height: 529px; margin-top: 26px;
@@ -189,7 +190,7 @@ a { color: inherit; text-decoration: none; }
 .hero__cta { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 24px; }
 
 /* ── Réservation ── */
-.booking { padding: 112px 0; background: var(--white); border-top: 1px solid var(--line); }
+.booking { padding: 112px 0; background: var(--paper); border-top: 1px solid var(--line); }
 .booking__grid {
   display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px 72px;
   grid-template-areas: "intro calendar" "details calendar";
@@ -206,7 +207,7 @@ a { color: inherit; text-decoration: none; }
 .steps li { display: grid; grid-template-columns: 48px 1fr; gap: 4px 12px; padding: 20px 0; border-bottom: 1px solid rgba(0,0,0,0.12); }
 .steps__num { font-size: 15px; font-weight: 700; color: var(--red-text); padding-top: 1px; font-variant-numeric: tabular-nums; }
 .steps__title { font-size: 17px; font-weight: 700; color: var(--ink); }
-.steps__text { grid-column: 2; font-size: 15px; color: #4D4D4D; line-height: 1.55; }
+.steps__text { grid-column: 2; font-size: 16px; color: #4D4D4D; line-height: 1.55; }
 .host { display: flex; align-items: center; gap: 14px; margin-top: 28px; }
 .host__avatar { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; flex-shrink: 0; background: var(--line); }
 .host__name { font-size: 15px; font-weight: 700; }
@@ -338,7 +339,7 @@ a.bk__cta { display: inline-flex; align-items: center; justify-content: center; 
 }
 
 /* ── Résultats ── */
-.results { background: var(--white); padding: 112px 0; border-top: 1px solid var(--line); }
+.results { background: var(--paper); padding: 112px 0; border-top: 1px solid var(--line); }
 .section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; flex-wrap: wrap; margin-bottom: 52px; }
 .section-head .h2 { margin-top: 18px; max-width: 680px; }
 .section-head .lead { max-width: 380px; }
@@ -349,31 +350,97 @@ a.bk__cta { display: inline-flex; align-items: center; justify-content: center; 
 }
 .case__client { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 700; color: var(--ink); }
 .case__client::before { content: ""; width: 8px; height: 8px; flex-shrink: 0; background: var(--red); }
-.case__sector { margin-top: 4px; font-size: 13px; color: var(--muted); }
+.case__sector { margin-top: 4px; font-size: 14px; color: var(--muted); }
 /* Le chiffre clé de chaque client, en grand : c'est lui qu'on lit d'abord. */
 .case__figure {
-  margin-top: 26px; font-size: clamp(44px, 4.2vw, 60px); font-weight: 700; line-height: 0.9; color: var(--red);
+  margin-top: 26px; font-size: clamp(44px, 4.2vw, 60px); font-weight: 700; line-height: 0.9; color: var(--red-text);
   font-variation-settings: "opsz" 32; letter-spacing: 0; font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .case__result { margin-top: 12px; font-size: 16px; font-weight: 600; line-height: 1.4; color: var(--ink); text-wrap: pretty; }
 .case__metrics { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin-top: 22px; }
 .case__metric { padding: 11px 10px 10px; border-radius: var(--radius); background: var(--paper); }
 .case__value { font-size: 18px; font-weight: 700; line-height: 1.1; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.case__unit { margin-top: 4px; font-size: 12px; color: var(--muted); line-height: 1.35; }
+.case__unit { margin-top: 4px; font-size: 13px; color: var(--muted); line-height: 1.35; }
 .case__quote { margin-top: auto; padding-top: 24px; }
-.case__quote blockquote { font-size: 14px; line-height: 1.6; color: #4D4D4D; }
+.case__quote blockquote { font-size: 16px; line-height: 1.6; color: #4D4D4D; }
 .case__quote figcaption { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 13px; font-weight: 600; color: var(--ink); }
 .case__avatar {
   width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
   background: var(--black); color: #fff; font-size: 11px; font-weight: 700; letter-spacing: 0.02em;
 }
-/* Une carte en noir, le plus gros résultat : la touche sombre de la section. */
+/* Une carte en noir, RM Couverture : la touche sombre de la section. */
 .case--dark { background: var(--black); border-color: var(--black); }
 .case--dark .case__client, .case--dark .case__result, .case--dark .case__value, .case--dark .case__quote figcaption { color: #fff; }
 .case--dark .case__sector, .case--dark .case__unit { color: var(--night-muted); }
 .case--dark .case__metric { background: rgba(255,255,255,0.08); }
 .case--dark .case__quote blockquote { color: #CFCFCF; }
-.case--dark .case__avatar { background: var(--red); }
+.case--dark .case__avatar { background: var(--white); color: var(--black); }
+.case--dark .case__figure { color: var(--red); }
+
+/* Rouge des petits textes sur fond gris : un cran plus foncé (contraste). */
+.booking, .results, .trust { --red-text: var(--red-deep); }
+.booking .btn--primary, .trust .btn--primary { background: #E02200; }
+
+/* ── Preuves, sous la vidéo ── */
+.proofs { padding: 40px 0; border-top: 1px solid var(--line); }
+.proofs__list { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 32px; }
+.proof__figure {
+  display: block; font-size: clamp(32px, 3.4vw, 44px); font-weight: 700; line-height: 1; color: var(--ink);
+  font-variation-settings: "opsz" 32; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.proof__client { margin-top: 10px; font-size: 16px; font-weight: 700; }
+.proof__text { font-size: 16px; line-height: 1.45; color: #4D4D4D; }
+.proofs__note { margin-top: 24px; font-size: 14px; color: var(--muted); }
+
+/* ── Ce qu'on fait ── */
+.offer { padding: 112px 0; border-top: 1px solid var(--line); }
+.offer__text { margin-top: 14px; font-size: 16px; color: #4D4D4D; }
+.offer__scope { margin-top: auto; padding-top: 20px; font-size: 14px; font-weight: 600; color: var(--ink); }
+
+/* RM Couverture sur toute la largeur, puis trois cartes, puis deux. */
+.cases--clients { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.cases--clients .case { grid-column: span 2; }
+.cases--clients .case:nth-child(n+5) { grid-column: span 3; }
+.cases--clients .case--feature {
+  grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px 56px; align-items: center; padding: 40px;
+}
+.case--feature .case__figure { font-size: clamp(52px, 7vw, 92px); }
+.case--feature .case__result { font-size: 20px; }
+.case--feature .case__metrics { margin-top: 0; }
+.case--feature .case__value { font-size: 24px; }
+
+/* ── Budget ── */
+.budget { padding: 112px 0; border-top: 1px solid var(--line); }
+.budget__grid, .trust__grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 40px 72px; align-items: center; }
+.budget .h2, .trust .h2 { margin-top: 18px; }
+.budget .lead { margin-top: 20px; }
+.calc { border: 1px solid var(--line); border-radius: 10px; padding: 32px; background: var(--white); }
+.calc__label { display: block; font-size: 16px; font-weight: 600; }
+.calc__gain { margin-top: 8px; font-size: 40px; font-weight: 700; line-height: 1; font-variation-settings: "opsz" 32; font-variant-numeric: tabular-nums; }
+.calc__range { --fill: 15%; -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 44px; margin-top: 8px; background: none; cursor: pointer; }
+.calc__range::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--black) var(--fill), var(--line) var(--fill)); }
+.calc__range::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--black) var(--fill), var(--line) var(--fill)); }
+.calc__range::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -12px; border-radius: 50%; border: 3px solid var(--white); background: var(--black); box-shadow: 0 0 0 1px var(--black); }
+.calc__range::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--white); background: var(--black); box-shadow: 0 0 0 1px var(--black); }
+.calc__bounds { display: flex; justify-content: space-between; font-size: 14px; color: var(--muted); }
+.calc__result { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line); font-size: 20px; font-weight: 600; line-height: 1.35; }
+.calc__result strong { color: var(--red-text); font-weight: 700; }
+.calc__note { margin-top: 8px; font-size: 16px; color: var(--muted); }
+.btn--full { width: 100%; margin-top: 24px; }
+
+/* ── Confiance ── */
+.trust { padding: 112px 0; background: var(--paper); border-top: 1px solid var(--line); }
+
+/* ── Dernier appel ── */
+.final { padding: 96px 0; background: var(--black); text-align: center; }
+.final .h2 { color: #fff; }
+.final .h2 em { color: var(--red); }
+.final .lead { margin-top: 20px; color: #CFCFCF; }
+.final__cta { margin-top: 28px; }
+
+/* Focus clavier visible partout, y compris sur fond noir. */
+a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--black); outline-offset: 3px; }
+.final a:focus-visible, .footer a:focus-visible { outline-color: #fff; }
 
 /* ── Avis ── */
 .reviews { background: var(--white); padding: 112px 0 72px; border-top: 1px solid var(--line); }
@@ -398,7 +465,7 @@ a.bk__cta { display: inline-flex; align-items: center; justify-content: center; 
 .faq__icon::after { transform: rotate(90deg); }
 .faq__item[open] .faq__icon::before, .faq__item[open] .faq__icon::after { background: var(--red); }
 .faq__item[open] .faq__icon::after { transform: rotate(0deg); }
-.faq__answer { padding: 0 48px 24px 0; font-size: 15px; color: var(--muted); line-height: 1.7; }
+.faq__answer { padding: 0 48px 24px 0; font-size: 16px; color: var(--muted); line-height: 1.7; }
 .faq__answer p + p { margin-top: 10px; }
 
 /* ── Pied de page ── */
@@ -435,6 +502,10 @@ a.bk__cta { display: inline-flex; align-items: center; justify-content: center; 
 @media (max-width: 960px) {
   .booking__grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "intro" "calendar" "details"; gap: 32px; }
   .cases { grid-template-columns: repeat(2, 1fr); }
+  .offer .cases { grid-template-columns: minmax(0, 1fr); }
+  .cases--clients .case, .cases--clients .case:nth-child(n+5) { grid-column: span 1; }
+  .cases--clients .case:last-child { grid-column: 1 / -1; }
+  .budget__grid, .trust__grid { grid-template-columns: minmax(0, 1fr); }
   .faq__grid { grid-template-columns: minmax(0, 1fr); gap: 32px; }
 }
 @media (max-width: 640px) {
@@ -446,15 +517,26 @@ a.bk__cta { display: inline-flex; align-items: center; justify-content: center; 
   .hero__audience-long { display: none; }
   .hero__audience-short { display: inline; white-space: nowrap; }
   .hero__title { margin-top: 16px; font-size: clamp(28px, min(8.6vw, 5.2svh), 40px); }
-  .hero__sub { margin-top: 12px; font-size: 15px; line-height: 1.5; }
+  .hero__sub { margin-top: 12px; font-size: 16px; line-height: 1.5; }
   .hero__stage { margin-top: 18px; min-height: 150px; max-height: calc((100vw - 32px) * 9 / 16); }
   .hero__cta { margin-top: 18px; gap: 8px; }
   .hero__cta .btn { width: 100%; }
-  .booking, .results, .faq { padding: 72px 0; }
+  .booking, .results, .faq, .offer, .budget, .trust, .final { padding: 72px 0; }
   .reviews { padding: 72px 0 48px; }
   .section-head { margin-bottom: 36px; }
   .cases { grid-template-columns: minmax(0, 1fr); }
   .case { padding: 22px; }
+  .cases--clients .case--feature { grid-template-columns: minmax(0, 1fr); padding: 28px 22px; }
+  .cases--clients .case:last-child { grid-column: auto; }
+  .proofs { padding: 28px 0; }
+  .proofs__list { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .proof { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 14px; align-items: start; padding: 16px 0; border-bottom: 1px solid var(--line); }
+  .proof:first-child { padding-top: 0; }
+  .proof__figure { font-size: 24px; line-height: 1.1; }
+  .proof__client { margin-top: 0; }
+  .proofs__note { margin-top: 16px; }
+  .calc { padding: 22px; }
+  .final__cta .btn { width: 100%; }
   .faq__item summary { font-size: 16px; }
   .faq__answer { padding-right: 0; }
   .sticky { display: block; }
@@ -503,6 +585,27 @@ a.bk__cta { display: inline-flex; align-items: center; justify-content: center; 
     </div>
   </section>
 
+  <!-- Preuves -->
+  <section class="proofs" aria-label="Résultats de trois clients">
+    <div class="wrap">
+      <ul class="proofs__list">
+        <li class="proof">
+          <span class="proof__figure">57&nbsp;000&nbsp;€</span>
+          <div><p class="proof__client">RM Couverture, La&nbsp;Réunion</p><p class="proof__text">de chiffre d'affaires en plus en 30 jours, avec 10 clients signés</p></div>
+        </li>
+        <li class="proof">
+          <span class="proof__figure">1,3&nbsp;M€</span>
+          <div><p class="proof__client">Solubat Construction</p><p class="proof__text">signés, à partir de 112 demandes reçues</p></div>
+        </li>
+        <li class="proof">
+          <span class="proof__figure">115</span>
+          <div><p class="proof__client">Tropic Clim Services</p><p class="proof__text">demandes en 26 jours, pour 211&nbsp;€ de publicité</p></div>
+        </li>
+      </ul>
+      <p class="proofs__note">Une demande, c'est une personne qui laisse ses coordonnées. Ce n'est pas encore un client signé.</p>
+    </div>
+  </section>
+
   <!-- Réservation -->
   <section class="booking" id="reserver">
     <div class="wrap booking__grid">
@@ -548,35 +651,68 @@ a.bk__cta { display: inline-flex; align-items: center; justify-content: center; 
     </div>
   </section>
 
+  <!-- Ce qu'on fait -->
+  <section class="offer">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <span class="label"><span class="label__num">02</span>Ce qu'on fait pour vous</span>
+          <h2 class="h2">Plus de demandes, et <em>aucune d'oubliée</em>.</h2>
+        </div>
+      </div>
+      <div class="cases">
+        <article class="case">
+          <h3 class="case__client">Recevoir plus de demandes</h3>
+          <p class="offer__text">Nous créons et suivons vos publicités Facebook et Instagram : textes, visuels et vidéos. Vous validez, nous nous occupons du reste.</p>
+          <p class="offer__scope">Compris dans toutes les formules</p>
+        </article>
+        <article class="case">
+          <h3 class="case__client">Ne plus en oublier</h3>
+          <p class="offer__text">Vos demandes arrivent au même endroit. Vous voyez qui rappeler, et des relances partent pour vous.</p>
+          <p class="offer__scope">Selon la formule choisie</p>
+        </article>
+        <article class="case">
+          <h3 class="case__client">Remplir l'agenda</h3>
+          <p class="offer__text">Une page présente votre service et aide les personnes intéressées à prendre rendez-vous avec vous.</p>
+          <p class="offer__scope">Selon la formule choisie</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
   <!-- Résultats -->
   <section class="results">
     <div class="wrap">
       <div class="section-head">
         <div>
-          <span class="label"><span class="label__num">02</span>Résultats clients</span>
+          <span class="label"><span class="label__num">03</span>Résultats clients</span>
           <h2 class="h2">Des clients nommés, <em>avec leurs chiffres</em>.</h2>
         </div>
         <p class="lead">Les résultats changent selon le métier, la zone et le budget. Voici ceux de six entreprises.</p>
       </div>
 
-      <div class="cases">
-        <article class="case">
-          <div class="case__client">Moderma</div>
-          <div class="case__sector">Cabinet esthétique</div>
-          <p class="case__figure">80&nbsp;%</p>
-          <p class="case__result">du chiffre d'affaires vient de ce que nous avons mis en place, tous les mois.</p>
+      <div class="cases cases--clients">
+        <article class="case case--dark case--feature">
+          <div class="case__main">
+          <div class="case__client">RM Couverture</div>
+          <div class="case__sector">Rénovation de toiture, La Réunion</div>
+          <p class="case__figure">57&nbsp;000&nbsp;€</p>
+          <p class="case__result">de chiffre d'affaires supplémentaire en 30 jours.</p>
+          </div>
+          <div class="case__side">
           <div class="case__metrics">
-            <div class="case__metric"><div class="case__value">70</div><div class="case__unit">rendez-vous réservés</div></div>
-            <div class="case__metric"><div class="case__value">8,58&nbsp;€</div><div class="case__unit">par rendez-vous</div></div>
-            <div class="case__metric"><div class="case__value">600&nbsp;€</div><div class="case__unit">investis</div></div>
+            <div class="case__metric"><div class="case__value">144</div><div class="case__unit">demandes reçues</div></div>
+            <div class="case__metric"><div class="case__value">10</div><div class="case__unit">clients signés</div></div>
+            <div class="case__metric"><div class="case__value">18,77&nbsp;€</div><div class="case__unit">par demande</div></div>
           </div>
           <figure class="case__quote">
-            <blockquote>« Avant LEADX, dépendance totale au bouche-à-oreille. Aujourd'hui, 80&nbsp;% du CA est généré via le système. »</blockquote>
-            <figcaption><span class="case__avatar" aria-hidden="true">M</span>Marion, Moderma</figcaption>
+            <blockquote>« J'ai plus de clients que je n'aurais pu l'imaginer. La meilleure expérience que j'ai eue en publicité. Je recommande les yeux fermés. »</blockquote>
+            <figcaption><span class="case__avatar" aria-hidden="true">RM</span>Rodolphe Mayer, RM Couverture</figcaption>
           </figure>
+          </div>
         </article>
 
-        <article class="case case--dark">
+        <article class="case">
           <div class="case__client">Solubat Construction</div>
           <div class="case__sector">Constructeur de villas</div>
           <p class="case__figure">1,3&nbsp;M€</p>
@@ -588,37 +724,6 @@ a.bk__cta { display: inline-flex; align-items: center; justify-content: center; 
           <figure class="case__quote">
             <blockquote>« Objectif plus que validé : 50 prospects demandés, 100 obtenus. 1,3&nbsp;M€ de CA signé en génie civil. Très satisfait du partenariat. »</blockquote>
             <figcaption><span class="case__avatar" aria-hidden="true">F</span>Florent, Solubat Construction</figcaption>
-          </figure>
-        </article>
-
-        <article class="case">
-          <div class="case__client">RunShort</div>
-          <div class="case__sector">Agence de vidéo verticale</div>
-          <p class="case__figure">×5</p>
-          <p class="case__result">de chiffre d'affaires sur les deux premiers mois de campagne.</p>
-          <div class="case__metrics">
-            <div class="case__metric"><div class="case__value">50&nbsp;%</div><div class="case__unit">d'appels réservés</div></div>
-            <div class="case__metric"><div class="case__value">8,71&nbsp;€</div><div class="case__unit">par demande qualifiée</div></div>
-          </div>
-          <figure class="case__quote">
-            <blockquote>« Mon CA a été multiplié par 5 depuis le lancement. Ce qui m'a le plus bluffé, c'est la qualité du ciblage : 50&nbsp;% de taux de réservation d'appel. »</blockquote>
-            <figcaption><span class="case__avatar" aria-hidden="true">FN</span>Faizal Nakhuda, RunShort</figcaption>
-          </figure>
-        </article>
-
-        <article class="case">
-          <div class="case__client">RM Couverture</div>
-          <div class="case__sector">Rénovation de toiture, La Réunion</div>
-          <p class="case__figure">57&nbsp;000&nbsp;€</p>
-          <p class="case__result">de chiffre d'affaires supplémentaire en 30 jours.</p>
-          <div class="case__metrics">
-            <div class="case__metric"><div class="case__value">144</div><div class="case__unit">demandes reçues</div></div>
-            <div class="case__metric"><div class="case__value">10</div><div class="case__unit">clients signés</div></div>
-            <div class="case__metric"><div class="case__value">18,77&nbsp;€</div><div class="case__unit">par demande</div></div>
-          </div>
-          <figure class="case__quote">
-            <blockquote>« J'ai plus de clients que je n'aurais pu l'imaginer. La meilleure expérience que j'ai eue en publicité. Je recommande les yeux fermés. »</blockquote>
-            <figcaption><span class="case__avatar" aria-hidden="true">RM</span>Rodolphe Mayer, RM Couverture</figcaption>
           </figure>
         </article>
 
@@ -635,6 +740,37 @@ a.bk__cta { display: inline-flex; align-items: center; justify-content: center; 
           <figure class="case__quote">
             <blockquote>« Avant LEADX, 3 contacts par semaine grâce au bouche-à-oreille. Aujourd'hui, agenda rempli et 50&nbsp;% de conversion sur les contacts rappelés. »</blockquote>
             <figcaption><span class="case__avatar" aria-hidden="true">K</span>Karel, Tropic Clim Services</figcaption>
+          </figure>
+        </article>
+
+        <article class="case">
+          <div class="case__client">Moderma</div>
+          <div class="case__sector">Cabinet esthétique</div>
+          <p class="case__figure">80&nbsp;%</p>
+          <p class="case__result">du chiffre d'affaires vient de ce que nous avons mis en place, tous les mois.</p>
+          <div class="case__metrics">
+            <div class="case__metric"><div class="case__value">70</div><div class="case__unit">rendez-vous réservés</div></div>
+            <div class="case__metric"><div class="case__value">8,58&nbsp;€</div><div class="case__unit">par rendez-vous</div></div>
+            <div class="case__metric"><div class="case__value">600&nbsp;€</div><div class="case__unit">investis</div></div>
+          </div>
+          <figure class="case__quote">
+            <blockquote>« Avant LEADX, dépendance totale au bouche-à-oreille. Aujourd'hui, 80&nbsp;% du CA est généré via le système. »</blockquote>
+            <figcaption><span class="case__avatar" aria-hidden="true">M</span>Marion, Moderma</figcaption>
+          </figure>
+        </article>
+
+        <article class="case">
+          <div class="case__client">RunShort</div>
+          <div class="case__sector">Agence de vidéo verticale</div>
+          <p class="case__figure">×5</p>
+          <p class="case__result">de chiffre d'affaires sur les deux premiers mois de campagne.</p>
+          <div class="case__metrics">
+            <div class="case__metric"><div class="case__value">50&nbsp;%</div><div class="case__unit">d'appels réservés</div></div>
+            <div class="case__metric"><div class="case__value">8,71&nbsp;€</div><div class="case__unit">par demande qualifiée</div></div>
+          </div>
+          <figure class="case__quote">
+            <blockquote>« Mon CA a été multiplié par 5 depuis le lancement. Ce qui m'a le plus bluffé, c'est la qualité du ciblage : 50&nbsp;% de taux de réservation d'appel. »</blockquote>
+            <figcaption><span class="case__avatar" aria-hidden="true">FN</span>Faizal Nakhuda, RunShort</figcaption>
           </figure>
         </article>
 
@@ -656,12 +792,57 @@ a.bk__cta { display: inline-flex; align-items: center; justify-content: center; 
     </div>
   </section>
 
+  <!-- Budget -->
+  <section class="budget">
+    <div class="wrap budget__grid">
+      <div>
+        <span class="label"><span class="label__num">04</span>Votre budget</span>
+        <h2 class="h2">Combien de clients pour <em>couvrir la dépense</em>&nbsp;?</h2>
+        <p class="lead">Notre travail commence à 697&nbsp;€, hors budget publicitaire. Avec 450&nbsp;€ de publicité, soit 15&nbsp;€ par jour, cela fait 1&nbsp;147&nbsp;€.</p>
+      </div>
+      <div class="calc" id="calc">
+        <label class="calc__label" for="calc-gain">Ce que vous gagnez sur un client</label>
+        <p class="calc__gain" id="calc-value">500&nbsp;€</p>
+        <input class="calc__range" id="calc-gain" type="range" min="50" max="3000" step="50" value="500" aria-valuetext="500 €">
+        <div class="calc__bounds" aria-hidden="true"><span>50&nbsp;€</span><span>3&nbsp;000&nbsp;€</span></div>
+        <p class="calc__result" aria-live="polite">Il vous faut <strong id="calc-clients">3 clients</strong> pour couvrir 1&nbsp;147&nbsp;€.</p>
+        <p class="calc__note">Comptez ce qui vous reste une fois vos frais payés. C'est un seuil de rentabilité, pas une promesse de résultat.</p>
+        <a href="#reserver" class="btn btn--primary btn--full">Vérifier si vous pouvez m'aider
+          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8h10m-4-4 4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Confiance -->
+  <section class="trust">
+    <div class="wrap trust__grid">
+      <div>
+        <span class="label"><span class="label__num">05</span>Confiance</span>
+        <h2 class="h2">Vous savez <em>où va votre argent</em>.</h2>
+        <div class="host">
+          <img class="host__avatar" src="assets/dayyaan.webp" alt="" width="56" height="56" loading="lazy">
+          <div>
+            <div class="host__name">Dayyaan Adam</div>
+            <div class="host__role">Fondateur de LEADX</div>
+          </div>
+        </div>
+      </div>
+      <ol class="steps">
+        <li><span class="steps__num">01</span><span class="steps__title">Dayyaan mène l'appel lui-même</span><span class="steps__text">Vous parlez directement au fondateur.</span></li>
+        <li><span class="steps__num">02</span><span class="steps__title">Un objectif écrit</span><span class="steps__text">Nous le fixons ensemble et nous l'écrivons avant de commencer.</span></li>
+        <li><span class="steps__num">03</span><span class="steps__title">La publicité payée directement à Meta</span><span class="steps__text">Meta, c'est Facebook et Instagram. Ce budget ne passe pas par nous.</span></li>
+        <li><span class="steps__num">04</span><span class="steps__title">Un tableau de bord</span><span class="steps__text">Vous y voyez ce qui est dépensé et les demandes reçues.</span></li>
+      </ol>
+    </div>
+  </section>
+
   <!-- Avis -->
   <section class="reviews">
     <div class="wrap">
       <div class="section-head">
         <div>
-          <span class="label"><span class="label__num">03</span>Avis clients</span>
+          <span class="label"><span class="label__num">06</span>Avis clients</span>
           <h2 class="h2">Ce qu'ils disent de nous.</h2>
         </div>
       </div>
@@ -674,7 +855,7 @@ a.bk__cta { display: inline-flex; align-items: center; justify-content: center; 
   <section class="faq">
     <div class="wrap faq__grid">
       <div class="faq__aside">
-        <span class="label"><span class="label__num">04</span>Questions fréquentes</span>
+        <span class="label"><span class="label__num">07</span>Questions fréquentes</span>
         <h2 class="h2">Avant de réserver.</h2>
         <p class="lead">Votre question n'est pas ici&nbsp;? Posez-la à Dayyaan pendant l'appel.</p>
       </div>
@@ -719,6 +900,19 @@ a.bk__cta { display: inline-flex; align-items: center; justify-content: center; 
     </div>
   </section>
 
+  <!-- Dernier appel -->
+  <section class="final" id="final-cta">
+    <div class="wrap">
+      <h2 class="h2">Voyons si nous pouvons <em>vous aider</em>.</h2>
+      <p class="lead">Répondez à 4 questions, puis choisissez votre créneau avec Dayyaan.</p>
+      <div class="final__cta">
+        <a href="#reserver" class="btn btn--primary">Vérifier si vous pouvez m'aider
+          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8h10m-4-4 4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </a>
+      </div>
+    </div>
+  </section>
+
 </main>
 
 <footer class="footer">
@@ -743,10 +937,10 @@ a.bk__cta { display: inline-flex; align-items: center; justify-content: center; 
 <script>
 (function () {
   'use strict';
-  // Bouton mobile : seulement quand ni le bouton du héros ni le calendrier
-  // ne sont à l'écran.
+  // Bouton mobile : seulement quand aucun autre bouton ni le formulaire ne
+  // sont à l'écran.
   var sticky = document.getElementById('sticky-cta');
-  var watched = [document.getElementById('hero-cta'), document.getElementById('reserver')];
+  var watched = [document.getElementById('hero-cta'), document.getElementById('reserver'), document.getElementById('final-cta')];
   if (!sticky || !('IntersectionObserver' in window)) return;
   var onScreen = new Map();
   var observer = new IntersectionObserver(function (entries) {
@@ -755,6 +949,29 @@ a.bk__cta { display: inline-flex; align-items: center; justify-content: center; 
     sticky.classList.toggle('visible', !anyVisible);
   }, { threshold: 0 });
   watched.forEach(function (el) { if (el) observer.observe(el); });
+})();
+</script>
+<script>
+(function () {
+  'use strict';
+  // Seuil de rentabilité : accompagnement de départ + publicité sur 30 jours.
+  var COST = 697 + 15 * 30;
+  var range = document.getElementById('calc-gain');
+  if (!range) return;
+  var value = document.getElementById('calc-value');
+  var clients = document.getElementById('calc-clients');
+  function update() {
+    var gain = Number(range.value);
+    var needed = Math.ceil(COST / gain);
+    var label = gain.toLocaleString('fr-FR').replace(/\s/g, '\u00a0') + '\u00a0€';
+    value.textContent = label;
+    range.setAttribute('aria-valuetext', label);
+    range.style.setProperty('--fill', (gain - range.min) / (range.max - range.min) * 100 + '%');
+    var text = needed + (needed > 1 ? ' clients' : ' client');
+    if (clients.textContent !== text) clients.textContent = text;
+  }
+  range.addEventListener('input', update);
+  update();
 })();
 </script>
 <script src="assets/booking.js" defer></script>
